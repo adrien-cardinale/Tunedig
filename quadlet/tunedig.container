@@ -4,9 +4,12 @@ After=network-online.target
 Wants=network-online.target
 
 [Container]
-# Image built with: podman build -t localhost/tunedig:latest .
-# Podman >= 5.2: use "Image=tunedig.build" and install tunedig.build instead.
-Image=localhost/tunedig:latest
+# Published image, updated by "podman auto-update".
+# Local build instead: "Image=localhost/tunedig:latest" after
+# podman build -t localhost/tunedig:latest . (or, with Podman >= 5.2,
+# "Image=tunedig.build" with tunedig.build installed), and remove AutoUpdate=.
+Image=ghcr.io/adrien-cardinale/tunedig:latest
+AutoUpdate=registry
 ContainerName=tunedig
 PublishPort=8000:8000
 

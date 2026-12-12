@@ -1,5 +1,6 @@
 services:
   tunedig:
+    image: ghcr.io/adrien-cardinale/tunedig:latest
     build: .
     container_name: tunedig
     ports:

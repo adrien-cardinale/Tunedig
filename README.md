@@ -11,8 +11,12 @@ variable).
 
 ## Docker (recommended)
 
+A multi-architecture image (`linux/amd64`, `linux/arm64`) is published on
+GitHub Container Registry: `ghcr.io/adrien-cardinale/tunedig`.
+
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Open <http://localhost:8000>. Music is written to the volume mounted on
@@ -20,12 +24,21 @@ Open <http://localhost:8000>. Music is written to the volume mounted on
 Navidrome (and uncomment `user:` so the files are owned by your user rather
 than root).
 
+To update to the latest release:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+To build the image from the repository instead, run
+`docker compose up -d --build`. The local build gets the same image name, so
+a later `docker compose pull` replaces it with the published image.
+
 ## Podman (Quadlet)
 
 Systemd units for rootless Podman are in `quadlet/`.
 
 ```bash
-podman build -t localhost/tunedig:latest .
 mkdir -p ~/.config/containers/systemd
 cp quadlet/tunedig.container ~/.config/containers/systemd/
 cp .env.example ~/.config/containers/systemd/tunedig.env
@@ -39,9 +52,25 @@ Open <http://localhost:8000>. Music is written to `~/music`: edit `Volume=` in
 rootless mode the files are owned by your user. In `tunedig.env`, write `$`
 as is (the `$$` escape is for Docker Compose only).
 
-With Podman ≥ 5.2, copy `quadlet/tunedig.build` too and set
-`Image=tunedig.build` in `tunedig.container`: systemd then builds the image
-from the repository (path set in `File=`) before starting the container.
+The unit runs the published image `ghcr.io/adrien-cardinale/tunedig:latest`
+with `AutoUpdate=registry`. To update to the latest release:
+
+```bash
+podman auto-update
+```
+
+Or enable the timer to check for updates daily:
+
+```bash
+systemctl --user enable --now podman-auto-update.timer
+```
+
+To build the image from the repository instead, run
+`podman build -t localhost/tunedig:latest .`, set
+`Image=localhost/tunedig:latest` in `tunedig.container` and remove
+`AutoUpdate=registry`. With Podman ≥ 5.2, copy `quadlet/tunedig.build` too
+and set `Image=tunedig.build` instead: systemd then builds the image from the
+repository (path set in `File=`) before starting the container.
 
 ## Manual installation
 
@@ -203,6 +232,19 @@ When both the user and the token are set:
   Deleted tracks are removed from it.
 - The state (processed playlists, decisions) is stored in
   `.tunedig/listenbrainz.json` inside the music folder.
+
+## Releasing
+
+Push a version tag:
+
+```bash
+git tag vX.Y.Z && git push origin vX.Y.Z
+```
+
+The `Release` GitHub Actions workflow then builds the image for `linux/amd64`
+and `linux/arm64`, pushes it to `ghcr.io/adrien-cardinale/tunedig` with the
+`X.Y.Z`, `X.Y` and `latest` tags, and creates a GitHub release with
+generated notes.
 
 ## Disclaimer
 
