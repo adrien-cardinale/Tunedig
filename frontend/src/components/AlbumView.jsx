@@ -29,14 +29,14 @@ function AlbumSkeleton() {
 function TrackItem({ track, album, navidrome, onDownloadSong }) {
   return (
     <Item role="listitem" size="sm" className="hover:bg-accent/50 flex-nowrap gap-3 px-2 py-1.5">
-      <span className="text-muted-foreground w-5 shrink-0 text-right text-sm tabular-nums">
+      <span className="text-faint w-5 shrink-0 text-right font-mono text-xs">
         {track.track}
       </span>
       <ItemContent className="min-w-0">
         <ItemTitle className="line-clamp-1 w-full font-normal">{track.title}</ItemTitle>
       </ItemContent>
       {track.duration && (
-        <span className="text-muted-foreground hidden shrink-0 text-xs tabular-nums sm:inline">
+        <span className="text-muted-foreground hidden shrink-0 font-mono text-xs sm:inline">
           {track.duration}
         </span>
       )}

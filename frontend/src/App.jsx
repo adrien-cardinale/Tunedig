@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FolderIcon, MoonIcon, Music2Icon, SearchIcon, SunIcon } from 'lucide-react'
+import { MoonIcon, SearchIcon, SunIcon } from 'lucide-react'
 import * as api from './api.js'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
@@ -26,9 +26,115 @@ function useDarkMode() {
 
 function ThemeToggle({ dark, onToggle }) {
   return (
-    <TooltipButton label="Basculer le thème" variant="ghost" size="icon" onClick={onToggle}>
+    <TooltipButton
+      label="Basculer le thème"
+      variant="ghost"
+      size="icon"
+      className="text-muted-foreground size-11 rounded-[10px]"
+      onClick={onToggle}
+    >
       {dark ? <SunIcon /> : <MoonIcon />}
     </TooltipButton>
+  )
+}
+
+function Logo() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 40 40" className="size-9 shrink-0 sm:size-10">
+      <rect width="40" height="40" rx="10" className="fill-primary" />
+      <circle cx="20" cy="20" r="12" className="fill-primary-foreground" />
+      <circle cx="20" cy="20" r="8" fill="none" stroke="#3A3E44" strokeWidth="1" />
+      <circle cx="20" cy="20" r="3.5" className="fill-primary" />
+    </svg>
+  )
+}
+
+function MusicDirBadge({ path }) {
+  return (
+    <span
+      className="text-muted-foreground hidden max-w-64 truncate rounded-full border px-3 py-1.5 font-mono text-xs sm:inline-block"
+      title={path}
+    >
+      {path}
+    </span>
+  )
+}
+
+function Header({ musicDir, dark, onToggleDark }) {
+  return (
+    <header className="flex items-center justify-between gap-4">
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        <Logo />
+        <h1 className="font-heading text-2xl font-bold tracking-[-0.02em] sm:text-[28px]">tunedig</h1>
+      </div>
+      <div className="flex min-w-0 items-center gap-2">
+        {musicDir && <MusicDirBadge path={musicDir} />}
+        <ThemeToggle dark={dark} onToggle={onToggleDark} />
+      </div>
+    </header>
+  )
+}
+
+function SearchForm({ query, onQueryChange, onSubmit, disabled }) {
+  return (
+    <form onSubmit={onSubmit}>
+      <InputGroup className="bg-card dark:bg-card h-14 rounded-[14px] shadow-none">
+        <InputGroupAddon className="text-muted-foreground hidden pl-[18px] sm:flex">
+          <SearchIcon className="size-5" />
+        </InputGroupAddon>
+        <InputGroupInput
+          aria-label="Recherche"
+          className="h-11 pl-4! text-[17px] sm:pl-3! sm:text-lg md:text-lg"
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          placeholder="Artiste, titre, album…"
+          autoFocus={window.matchMedia('(hover: hover)').matches}
+        />
+        <InputGroupAddon align="inline-end" className="mr-0! pr-[5px] sm:pr-1.5">
+          <Button
+            type="submit"
+            size="icon"
+            className="size-11 rounded-[10px] font-semibold shadow-none sm:w-auto sm:px-[22px]"
+            aria-label="Rechercher"
+            disabled={disabled}
+          >
+            <SearchIcon className="size-5 sm:hidden" />
+            <span className="hidden sm:inline">Rechercher</span>
+          </Button>
+        </InputGroupAddon>
+      </InputGroup>
+    </form>
+  )
+}
+
+const TAB_TRIGGER_CLASS =
+  'text-muted-foreground dark:text-muted-foreground h-10 rounded-[9px] border-0 px-[18px] data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:font-semibold data-[state=active]:shadow-none dark:data-[state=active]:bg-foreground dark:data-[state=active]:text-background data-[state=inactive]:hover:bg-accent data-[state=inactive]:hover:text-foreground'
+
+function TypeTabs({ value, onChange, showWeekly }) {
+  return (
+    <Tabs value={value} onValueChange={onChange} className="w-full sm:w-auto">
+      <TabsList className="bg-card h-auto w-full gap-1 rounded-xl p-1 sm:w-fit">
+        <TabsTrigger value="songs" className={TAB_TRIGGER_CLASS}>
+          Titres
+        </TabsTrigger>
+        <TabsTrigger value="albums" className={TAB_TRIGGER_CLASS}>
+          Albums
+        </TabsTrigger>
+        {showWeekly && (
+          <TabsTrigger value="weekly" className={TAB_TRIGGER_CLASS}>
+            Découverte
+          </TabsTrigger>
+        )}
+      </TabsList>
+    </Tabs>
+  )
+}
+
+function ResultCount({ count }) {
+  return (
+    <span className="text-muted-foreground hidden font-mono text-xs sm:inline">
+      {count} résultat{count > 1 ? 's' : ''}
+    </span>
   )
 }
 
@@ -118,91 +224,41 @@ export default function App() {
     }
   }
 
+  const showCount = type !== 'weekly' && !loading && results?.length > 0
+
   return (
-    <div className="flex min-h-dvh flex-col lg:flex-row">
-      <main className="min-w-0 flex-1 px-4 pt-6 pb-24 sm:px-5 lg:px-12 lg:py-10">
-        <div className="mx-auto max-w-3xl">
-          <header>
-            <div className="flex items-start justify-between">
-              <h1 className="flex items-center gap-2.5 text-3xl font-extrabold tracking-tight">
-                <span className="bg-primary text-primary-foreground flex size-10 items-center justify-center rounded-xl">
-                  <Music2Icon className="size-5" />
-                </span>
-                Tunedig
-              </h1>
-              <ThemeToggle dark={dark} onToggle={toggleDark} />
-            </div>
-            <p className="text-muted-foreground mt-2 flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
-              Recherchez, téléchargez, taguez — prêt pour Navidrome
-              {musicDir && (
-                <span className="text-muted-foreground/70 flex max-w-full min-w-0 items-center gap-1 font-mono text-xs">
-                  <FolderIcon className="size-3 shrink-0" />
-                  <span className="truncate" title={musicDir}>
-                    {musicDir}
-                  </span>
-                </span>
-              )}
-            </p>
-          </header>
+    <div className="flex min-h-dvh flex-col lg:flex-row lg:items-start lg:gap-6 lg:p-6">
+      <main className="min-w-0 flex-1 px-4 pt-4 pb-32 sm:px-6 sm:pt-6 lg:px-2 lg:py-4">
+        <div className="mx-auto flex max-w-4xl flex-col gap-4 sm:gap-6">
+          <Header musicDir={musicDir} dark={dark} onToggleDark={toggleDark} />
 
-          <form className="mt-5 flex gap-2 sm:mt-7" onSubmit={onSubmit}>
-            <InputGroup className="h-10 min-w-0 flex-1">
-              <InputGroupAddon className="hidden sm:flex">
-                <SearchIcon />
-              </InputGroupAddon>
-              <InputGroupInput
-                aria-label="Recherche"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Artiste, titre, album…"
-                autoFocus={window.matchMedia('(hover: hover)').matches}
+          <SearchForm
+            query={query}
+            onQueryChange={setQuery}
+            onSubmit={onSubmit}
+            disabled={loading || !query.trim()}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <TypeTabs value={type} onChange={switchType} showWeekly={listenbrainz} />
+            {showCount && <ResultCount count={results.length} />}
+          </div>
+
+          {error && <ErrorAlert onDismiss={() => setError(null)}>{error}</ErrorAlert>}
+
+          <div>
+            {type === 'weekly' ? (
+              <Weekly jobs={jobs} navidromePlaylist={listenbrainzPlaylist} />
+            ) : (
+              <Results
+                results={results}
+                type={type}
+                loading={loading}
+                onOpenSong={setOpenSong}
+                onOpenAlbum={setOpenAlbum}
               />
-            </InputGroup>
-            <Button
-              type="submit"
-              size="icon"
-              className="size-10 sm:w-auto sm:px-6"
-              aria-label="Rechercher"
-              disabled={loading || !query.trim()}
-            >
-              <SearchIcon className="sm:hidden" />
-              <span className="hidden sm:inline">Rechercher</span>
-            </Button>
-          </form>
-
-          <Tabs value={type} onValueChange={switchType} className="mt-4 mb-6">
-            <TabsList className="w-full sm:w-fit">
-              <TabsTrigger value="songs" className="flex-1 px-6">
-                Titres
-              </TabsTrigger>
-              <TabsTrigger value="albums" className="flex-1 px-6">
-                Albums
-              </TabsTrigger>
-              {listenbrainz && (
-                <TabsTrigger value="weekly" className="flex-1 px-6">
-                  Découverte
-                </TabsTrigger>
-              )}
-            </TabsList>
-          </Tabs>
-
-          {error && (
-            <ErrorAlert className="mb-5" onDismiss={() => setError(null)}>
-              {error}
-            </ErrorAlert>
-          )}
-
-          {type === 'weekly' ? (
-            <Weekly jobs={jobs} navidromePlaylist={listenbrainzPlaylist} />
-          ) : (
-            <Results
-              results={results}
-              type={type}
-              loading={loading}
-              onOpenSong={setOpenSong}
-              onOpenAlbum={setOpenAlbum}
-            />
-          )}
+            )}
+          </div>
         </div>
       </main>
 

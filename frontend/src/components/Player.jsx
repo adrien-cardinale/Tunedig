@@ -24,7 +24,7 @@ function SeekBar({ currentTime, duration, onSeek }) {
     <div
       role="group"
       aria-label="Position de lecture"
-      className="text-muted-foreground flex items-center gap-2 text-xs tabular-nums"
+      className="text-muted-foreground flex items-center gap-2 font-mono text-xs tabular-nums"
     >
       <span>{formatTime(shownTime)}</span>
       <Slider
@@ -75,7 +75,7 @@ export default function Player({ track, playing, onTogglePlay, onClose, onEnded 
   const toggleLabel = playing ? 'Pause' : 'Écouter'
 
   return (
-    <div className="bg-background/95 fixed inset-x-0 bottom-[calc(3.8125rem+env(safe-area-inset-bottom))] z-30 border-t backdrop-blur lg:right-80 lg:bottom-0 lg:pb-[env(safe-area-inset-bottom)]">
+    <div className="bg-background/95 fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-30 border-t backdrop-blur lg:right-[calc(340px+3rem)] lg:bottom-0 lg:pb-[env(safe-area-inset-bottom)]">
       <audio
         ref={audioRef}
         src={api.streamUrl(track.path)}

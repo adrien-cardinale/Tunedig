@@ -1,16 +1,11 @@
-import { ChevronRightIcon, SearchIcon, SearchXIcon } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { DownloadIcon, SearchIcon, SearchXIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@/components/ui/empty'
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemMedia,
-  ItemTitle,
-} from '@/components/ui/item'
 import { Skeleton } from '@/components/ui/skeleton'
 import CoverArt from './CoverArt.jsx'
+
+const ROW_GRID =
+  'grid grid-cols-[2.75rem_minmax(0,1fr)_2.5rem_2.75rem] items-center gap-3 px-1 py-2 sm:grid-cols-[1.75rem_3rem_minmax(0,1.4fr)_minmax(0,1fr)_3.5rem_2.75rem] sm:gap-4 sm:px-3'
 
 function EmptyResults({ icon, children }) {
   return (
@@ -23,16 +18,33 @@ function EmptyResults({ icon, children }) {
   )
 }
 
-export default function Results({ results, type, loading, onOpenSong, onOpenAlbum }) {
-  if (loading) {
-    return (
-      <div className="grid gap-3 sm:grid-cols-2">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-[86px] rounded-xl" />
-        ))}
-      </div>
-    )
+function ResultsSkeleton() {
+  return (
+    <div className="flex flex-col gap-0.5">
+      {Array.from({ length: 8 }).map((_, i) => (
+        <div key={i} className={ROW_GRID}>
+          <span className="hidden sm:block" />
+          <Skeleton className="size-11 rounded-md sm:size-12" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+          <Skeleton className="hidden h-3 w-2/3 sm:block" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function toRow(result, type) {
+  if (type === 'songs') {
+    return { key: result.videoId, detail: result.album, meta: result.duration }
   }
+  return { key: result.browseId, detail: result.type, meta: result.year }
+}
+
+export default function Results({ results, type, loading, onOpenSong, onOpenAlbum }) {
+  if (loading) return <ResultsSkeleton />
   if (results === null) {
     return (
       <EmptyResults icon={<SearchIcon />}>
@@ -44,66 +56,65 @@ export default function Results({ results, type, loading, onOpenSong, onOpenAlbu
     return <EmptyResults icon={<SearchXIcon />}>Aucun résultat.</EmptyResults>
   }
 
+  const open = (r) => (type === 'songs' ? onOpenSong(r) : onOpenAlbum(r.browseId))
+
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {results.map((r) =>
-        type === 'songs' ? (
-          <ResultCard
-            key={r.videoId}
+    <ol className="flex flex-col gap-0.5">
+      {results.map((r, i) => {
+        const { key, detail, meta } = toRow(r, type)
+        return (
+          <ResultRow
+            key={key}
+            position={i + 1}
             title={r.title}
-            sub={r.artist}
-            badge={r.album}
-            extra={r.duration}
+            artist={r.artist}
+            detail={detail}
+            meta={meta}
             thumbnail={r.thumbnail}
-            onClick={() => onOpenSong(r)}
+            onOpen={() => open(r)}
           />
-        ) : (
-          <ResultCard
-            key={r.browseId}
-            title={r.title}
-            sub={r.artist}
-            badge={r.type}
-            extra={r.year}
-            thumbnail={r.thumbnail}
-            onClick={() => onOpenAlbum(r.browseId)}
-          />
-        ),
-      )}
-    </div>
+        )
+      })}
+    </ol>
   )
 }
 
-function ResultCard({ title, sub, badge, extra, thumbnail, onClick }) {
+function ResultRow({ position, title, artist, detail, meta, thumbnail, onOpen }) {
   return (
-    <Item
-      asChild
-      variant="outline"
-      className="bg-card hover:bg-accent/50 group w-full cursor-pointer flex-nowrap gap-3 rounded-xl p-3 text-left"
-    >
-      <button type="button" onClick={onClick}>
-        <ItemMedia>
-          <CoverArt className="size-15" iconClassName="size-6" src={thumbnail} alt={title} />
-        </ItemMedia>
-        <ItemContent className="min-w-0 gap-0">
-          <ItemTitle className="line-clamp-1 w-full" title={title}>
-            {title}
-          </ItemTitle>
-          <ItemDescription className="line-clamp-1" title={sub}>
-            {sub}
-          </ItemDescription>
-          <div className="mt-1.5 flex items-center gap-2">
-            {badge && (
-              <Badge variant="secondary" className="max-w-40 truncate">
-                {badge}
-              </Badge>
-            )}
-            {extra && <span className="text-muted-foreground text-xs">{extra}</span>}
-          </div>
-        </ItemContent>
-        <ItemActions>
-          <ChevronRightIcon className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors" />
-        </ItemActions>
-      </button>
-    </Item>
+    <li className={`${ROW_GRID} hover:bg-card relative rounded-[10px] transition-colors`}>
+      <span className="text-faint hidden text-right font-mono text-xs sm:block">
+        {String(position).padStart(2, '0')}
+      </span>
+      <CoverArt className="size-11 sm:size-12" src={thumbnail} alt="" />
+      <div className="min-w-0">
+        <button
+          type="button"
+          onClick={onOpen}
+          title={title}
+          className="focus-visible:after:ring-ring/50 block w-full cursor-pointer truncate text-left text-[15px] font-semibold outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-[3px]"
+        >
+          {title}
+        </button>
+        <p className="text-muted-foreground mt-0.5 truncate text-[13px]">
+          {artist}
+          {detail && <span className="sm:hidden"> · {detail}</span>}
+        </p>
+      </div>
+      <span className="text-muted-foreground hidden truncate text-[13px] sm:block" title={detail}>
+        {detail}
+      </span>
+      <span className="text-muted-foreground text-right font-mono text-xs whitespace-nowrap">
+        {meta}
+      </span>
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label={`Options de téléchargement : ${title}`}
+        className="relative z-10 size-11 rounded-[10px] bg-transparent shadow-none dark:border-border dark:bg-transparent hover:bg-accent dark:hover:bg-accent"
+        onClick={onOpen}
+      >
+        <DownloadIcon />
+      </Button>
+    </li>
   )
 }

@@ -8,16 +8,12 @@ import {
   XCircleIcon,
 } from 'lucide-react'
 import { getReplaygainStatus, startReplaygainScan, triggerScan } from '../api.js'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { Item, ItemContent, ItemDescription, ItemFooter, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
-import { Spinner } from '@/components/ui/spinner'
+import { cn } from '@/lib/utils'
 import CoverArt from './CoverArt.jsx'
 import TooltipButton from './TooltipButton.jsx'
 
@@ -29,37 +25,63 @@ const QUALITY_LABEL = {
   'mp3-128': 'MP3 128',
 }
 
-const STATUS_BADGE_CLASS = 'h-auto justify-start whitespace-normal text-left'
+function qualityLabel(job) {
+  return QUALITY_LABEL[job.quality] || job.quality
+}
 
-function StatusBadge({ job }) {
-  const quality = QUALITY_LABEL[job.quality] || job.quality
+function percent(job) {
+  return `${Math.round(job.progress * 100)} %`
+}
+
+function isActive(job) {
+  return job.status !== 'done' && job.status !== 'error'
+}
+
+function JobState({ job }) {
   if (job.status === 'done') {
-    return (
-      <Badge variant="outline" className={`text-success ${STATUS_BADGE_CLASS}`}>
-        <CheckCircle2Icon /> Terminé · {quality}
-        {job.scan === 'ok' && ' · scan lancé'}
-        {job.playlistId && job.playlist === null && ' · ajout à la playlist…'}
-        {job.playlistId && job.playlist === 'ok' && ' · playlist : ok'}
-      </Badge>
-    )
+    return <CheckCircle2Icon role="img" aria-label="Terminé" className="text-success size-5 shrink-0" />
   }
   if (job.status === 'error') {
-    return (
-      <Badge variant="destructive">
-        <XCircleIcon /> Erreur
-      </Badge>
-    )
+    return <XCircleIcon role="img" aria-label="Erreur" className="text-destructive size-5 shrink-0" />
   }
   if (job.status === 'downloading') {
     return (
-      <Badge variant="secondary" className="tabular-nums">
-        <Spinner aria-label="Téléchargement en cours" />
-        {Math.round(job.progress * 100)} % · {quality}
-      </Badge>
+      <span className="text-highlight shrink-0 font-mono text-[13px] tabular-nums">{percent(job)}</span>
     )
   }
-  return <Badge variant="outline">En attente · {quality}</Badge>
+  return (
+    <span className="text-muted-foreground shrink-0 text-right font-mono text-[11px]">
+      En attente
+      <br />
+      {qualityLabel(job)}
+    </span>
+  )
 }
+
+function jobDetail(job) {
+  if (job.status === 'downloading') return qualityLabel(job)
+  if (job.status !== 'done') return null
+  return [
+    qualityLabel(job),
+    job.scan === 'ok' && 'scan lancé',
+    job.playlistId && job.playlist === null && 'ajout à la playlist…',
+    job.playlistId && job.playlist === 'ok' && 'playlist : ok',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function JobProgress({ job }) {
+  return (
+    <Progress
+      value={job.progress * 100}
+      aria-label={`Progression ${percent(job)}`}
+      className="bg-border h-1"
+    />
+  )
+}
+
+const LIBRARY_BUTTON_CLASS = 'text-muted-foreground size-11 rounded-[10px]'
 
 function ScanButton() {
   const [state, setState] = useState('idle')
@@ -85,10 +107,12 @@ function ScanButton() {
           : 'Lancer un scan de la bibliothèque Navidrome'
       }
       variant="ghost"
-      size="icon-sm"
-      className={
-        state === 'ok' ? 'text-success' : state === 'error' ? 'text-destructive' : ''
-      }
+      size="icon"
+      className={cn(
+        LIBRARY_BUTTON_CLASS,
+        state === 'ok' && 'text-success',
+        state === 'error' && 'text-destructive',
+      )}
       disabled={state === 'busy'}
       onClick={scan}
     >
@@ -149,8 +173,8 @@ function ReplaygainButton() {
             : 'Calculer le ReplayGain de toute la bibliothèque'
       }
       variant="ghost"
-      size="icon-sm"
-      className={status === 'error' ? 'text-destructive' : ''}
+      size="icon"
+      className={cn(LIBRARY_BUTTON_CLASS, status === 'error' && 'text-destructive')}
       disabled={running}
       onClick={start}
     >
@@ -174,56 +198,61 @@ function LibraryActions({ navidrome, replaygain }) {
 
 function JobAlert({ children, muted = false }) {
   return (
-    <Alert variant={muted ? 'default' : 'destructive'} className="px-3 py-2">
-      <AlertDescription className="text-xs break-words">{children}</AlertDescription>
-    </Alert>
+    <p
+      role="alert"
+      className={cn(
+        'font-mono text-[11px] break-words',
+        muted ? 'text-muted-foreground' : 'text-destructive',
+      )}
+    >
+      {children}
+    </p>
   )
 }
 
-function hasFooter(job) {
-  return Boolean(
-    job.status === 'downloading' ||
-      job.error ||
-      (job.scan && job.scan !== 'ok') ||
-      (job.replaygain && job.replaygain !== 'ok') ||
-      (job.playlistId && job.playlist && job.playlist !== 'ok'),
+function JobAlerts({ job }) {
+  return (
+    <>
+      {job.error && <JobAlert>{job.error}</JobAlert>}
+      {job.scan && job.scan !== 'ok' && <JobAlert>Scan Navidrome : {job.scan}</JobAlert>}
+      {job.replaygain && job.replaygain !== 'ok' && (
+        <JobAlert>ReplayGain : {job.replaygain}</JobAlert>
+      )}
+      {job.playlistId && job.playlist && job.playlist !== 'ok' && (
+        <JobAlert muted={job.playlist.startsWith('partiel')}>
+          Playlist : {job.playlist.replace(/^partiel : /, 'partiel ')}
+        </JobAlert>
+      )}
+    </>
   )
 }
 
 function JobCard({ job }) {
+  const detail = jobDetail(job)
   return (
-    <Item variant="outline" className="bg-card gap-3 rounded-lg p-3">
-      <ItemMedia>
-        <CoverArt className="size-10" src={job.thumbnail} />
-      </ItemMedia>
-      <ItemContent className="min-w-0 gap-0.5">
-        <ItemTitle className="line-clamp-1 w-full" title={job.title}>
-          {job.title}
-        </ItemTitle>
-        <ItemDescription className="line-clamp-1 text-xs">
-          {job.artist}
-          {job.kind !== 'song' && ` · ${job.tracks.length} pistes`}
-        </ItemDescription>
-        <div className="mt-0.5">
-          <StatusBadge job={job} />
-        </div>
-      </ItemContent>
-      {hasFooter(job) && (
-        <ItemFooter className="flex-col items-stretch gap-1.5">
-          {job.status === 'downloading' && <Progress value={job.progress * 100} />}
-          {job.error && <JobAlert>{job.error}</JobAlert>}
-          {job.scan && job.scan !== 'ok' && <JobAlert>Scan Navidrome : {job.scan}</JobAlert>}
-          {job.replaygain && job.replaygain !== 'ok' && (
-            <JobAlert>ReplayGain : {job.replaygain}</JobAlert>
-          )}
-          {job.playlistId && job.playlist && job.playlist !== 'ok' && (
-            <JobAlert muted={job.playlist.startsWith('partiel')}>
-              Playlist : {job.playlist.replace(/^partiel : /, 'partiel ')}
-            </JobAlert>
-          )}
-        </ItemFooter>
+    <li
+      className={cn(
+        'bg-background flex flex-col gap-2.5 rounded-xl border border-transparent p-3',
+        job.status === 'error' && 'border-destructive-border',
       )}
-    </Item>
+    >
+      <div className="flex items-center gap-3">
+        <CoverArt className="size-10" src={job.thumbnail} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold" title={job.title}>
+            {job.title}
+          </p>
+          <p className="text-muted-foreground mt-0.5 truncate text-xs">
+            {job.artist}
+            {job.kind !== 'song' && ` · ${job.tracks.length} pistes`}
+          </p>
+        </div>
+        <JobState job={job} />
+      </div>
+      {job.status === 'downloading' && <JobProgress job={job} />}
+      {detail && <p className="text-muted-foreground font-mono text-[11px]">{detail}</p>}
+      <JobAlerts job={job} />
+    </li>
   )
 }
 
@@ -236,27 +265,74 @@ function JobList({ jobs }) {
     )
   }
   return (
-    <div className="space-y-2.5">
+    <ul className="flex flex-col gap-2.5">
       {jobs.map((job) => (
         <JobCard key={job.id} job={job} />
       ))}
+    </ul>
+  )
+}
+
+function PanelHeader({ count, navidrome, replaygain }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <h2 className="font-heading text-lg font-bold">
+        Téléchargements{' '}
+        <span className="text-muted-foreground font-mono text-xs font-normal">{count}</span>
+      </h2>
+      <LibraryActions navidrome={navidrome} replaygain={replaygain} />
     </div>
   )
 }
 
-function Title() {
+function pluralize(count, word) {
+  return `${count} ${word}${count > 1 ? 's' : ''}`
+}
+
+function currentJob(jobs) {
   return (
-    <h2 className="text-muted-foreground flex items-center gap-2 text-xs font-semibold tracking-wider uppercase">
-      <DownloadIcon className="size-3.5" />
-      Téléchargements
-    </h2>
+    jobs.find((j) => j.status === 'downloading') ||
+    jobs.find((j) => j.status === 'queued') ||
+    jobs[0] ||
+    null
+  )
+}
+
+function DrawerSummary({ jobs }) {
+  const job = currentJob(jobs)
+  const activeCount = jobs.filter(isActive).length
+  const downloading = job?.status === 'downloading'
+  return (
+    <span className="flex w-full flex-col gap-2.5">
+      <span className="flex w-full items-center gap-3">
+        {job ? (
+          <CoverArt className="size-9" src={job.thumbnail} />
+        ) : (
+          <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
+            <DownloadIcon className="size-4" />
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{job ? job.title : 'Téléchargements'}</span>
+          <span className="text-muted-foreground mt-0.5 block truncate text-xs">
+            {jobs.length === 0
+              ? 'Aucun téléchargement'
+              : `${pluralize(jobs.length, 'téléchargement')} · ${activeCount} en cours`}
+          </span>
+        </span>
+        {downloading && (
+          <span className="text-highlight font-mono text-[13px] tabular-nums">{percent(job)}</span>
+        )}
+        <ChevronUpIcon className="text-muted-foreground size-[18px] shrink-0 transition-transform group-data-[state=open]:rotate-180" />
+      </span>
+      {downloading && <JobProgress job={job} />}
+    </span>
   )
 }
 
 function MobileDrawer({ jobs, navidrome, replaygain }) {
   const [open, setOpen] = useState(false)
   const previousCount = useRef(jobs.length)
-  const activeCount = jobs.filter((j) => j.status !== 'done' && j.status !== 'error').length
 
   useEffect(() => {
     if (jobs.length > previousCount.current) setOpen(true)
@@ -267,29 +343,24 @@ function MobileDrawer({ jobs, navidrome, replaygain }) {
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="bg-card fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] shadow-lg lg:hidden"
+      className="bg-card fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-2xl border shadow-lg lg:hidden"
     >
       <CollapsibleContent>
-        <ScrollArea className="[&_[data-slot=scroll-area-viewport]]:max-h-[60dvh]">
-          <div className="p-4">
+        <div className="px-3.5 pt-3">
+          <PanelHeader count={jobs.length} navidrome={navidrome} replaygain={replaygain} />
+        </div>
+        <ScrollArea className="[&_[data-slot=scroll-area-viewport]]:max-h-[55dvh]">
+          <div className="px-3.5 py-3">
             <JobList jobs={jobs} />
           </div>
         </ScrollArea>
         <Separator />
       </CollapsibleContent>
-      <div className="flex items-center gap-2 px-4 py-2">
-        <CollapsibleTrigger asChild>
-          <Button
-            variant="ghost"
-            className="group -mx-2 h-auto min-h-11 flex-1 justify-start gap-2 px-2 py-0 hover:bg-transparent has-[>svg]:px-2 dark:hover:bg-transparent"
-          >
-            <Title />
-            {activeCount > 0 && <Badge>{activeCount}</Badge>}
-            <ChevronUpIcon className="text-muted-foreground ml-auto size-4 transition-transform group-data-[state=open]:rotate-180" />
-          </Button>
-        </CollapsibleTrigger>
-        <LibraryActions navidrome={navidrome} replaygain={replaygain} />
-      </div>
+      <CollapsibleTrigger
+        className="group focus-visible:ring-ring/50 flex min-h-11 w-full cursor-pointer px-3.5 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+      >
+        <DrawerSummary jobs={jobs} />
+      </CollapsibleTrigger>
     </Collapsible>
   )
 }
@@ -297,15 +368,10 @@ function MobileDrawer({ jobs, navidrome, replaygain }) {
 export default function Downloads({ jobs, navidrome, replaygain }) {
   return (
     <>
-      <aside className="bg-card/40 sticky top-0 hidden h-dvh w-80 shrink-0 border-l lg:block">
-        <ScrollArea className="h-full">
-          <div className="p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <Title />
-              <LibraryActions navidrome={navidrome} replaygain={replaygain} />
-            </div>
-            <JobList jobs={jobs} />
-          </div>
+      <aside className="bg-card sticky top-6 hidden w-[340px] shrink-0 flex-col gap-4 rounded-2xl border p-5 lg:flex">
+        <PanelHeader count={jobs.length} navidrome={navidrome} replaygain={replaygain} />
+        <ScrollArea className="[&_[data-slot=scroll-area-viewport]]:max-h-[calc(100dvh-9.5rem)]">
+          <JobList jobs={jobs} />
         </ScrollArea>
       </aside>
       <MobileDrawer jobs={jobs} navidrome={navidrome} replaygain={replaygain} />
