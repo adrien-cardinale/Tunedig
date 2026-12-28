@@ -143,6 +143,7 @@ def fetch_playlist_tracks(playlist_mbid: str) -> list[dict]:
 _TITLE_SUFFIXES = re.compile(
     r"\s*[\(\[][^\)\]]*\b(feat|ft|featuring|with|remaster(ed)?|version|edit|mono|stereo)\b"
     r"[^\)\]]*[\)\]]"
+    r"|\s*[\(\[]\s*from\b[^\)\]]*[\)\]]"
     r"|\s+-\s+.*\b(remaster(ed)?|version|edit|mono|stereo|mix)\b.*$"
     r"|\s+(feat|ft|featuring)\b.*$"
 )
@@ -152,8 +153,8 @@ def normalize(text: str) -> str:
     decomposed = unicodedata.normalize("NFKD", text.lower())
     text = "".join(c for c in decomposed if not unicodedata.combining(c))
     text = _TITLE_SUFFIXES.sub("", text)
-    text = re.sub(r"[^\w\s]", " ", text)
-    return " ".join(text.split())
+    text = " ".join(re.sub(r"[^\w\s]", " ", text).split())
+    return re.sub(r"\bpart (?=(\d+|[ivx]+)\b)", "pt ", text)
 
 
 def _similar(a: str, b: str) -> bool:
@@ -165,18 +166,29 @@ def _artist_matches(result: dict, artist: str) -> bool:
     return any(_similar(normalize(a.get("name") or ""), wanted) for a in result.get("artists") or [])
 
 
+def _title_matches(result: dict, title: str) -> bool:
+    found, wanted = normalize(result.get("title") or ""), normalize(title)
+    return _similar(found, wanted) or found.replace(" ", "") == wanted.replace(" ", "")
+
+
+def _search_songs(artist: str, title: str) -> list[dict]:
+    results = ytmusic.search(f"{artist} {title}", filter="songs", limit=5)
+    return [r for r in results if r.get("videoId")]
+
+
+def _find_match(results: list[dict], title: str, artist: str) -> dict | None:
+    return next((r for r in results if _title_matches(r, title) and _artist_matches(r, artist)), None)
+
+
 def match_track(title: str, artist: str) -> dict | None:
-    results = [
-        r for r in ytmusic.search(f"{artist} {title}", filter="songs", limit=5)
-        if r.get("videoId")
-    ]
-    wanted_title = normalize(title)
-    for result in results:
-        if _similar(normalize(result.get("title") or ""), wanted_title) and _artist_matches(result, artist):
-            return song_from_search(result)
-    if results and normalize(results[0].get("title") or "") == wanted_title:
-        return song_from_search(results[0])
-    return None
+    results = _search_songs(artist, title)
+    match = _find_match(results, title, artist)
+    short_title = _TITLE_SUFFIXES.sub("", title.lower()).strip()
+    if not match and short_title and short_title != title.lower().strip():
+        match = _find_match(_search_songs(artist, short_title), title, artist)
+    if not match and results and normalize(results[0].get("title") or "") == normalize(title):
+        match = results[0]
+    return song_from_search(match) if match else None
 
 
 def _empty_state() -> dict:
