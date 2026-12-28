@@ -8,6 +8,8 @@ from pathlib import PurePosixPath
 
 import requests
 
+from filenames import sanitize
+
 
 def _with_scheme(url: str) -> str:
     if not url or "://" in url:
@@ -104,7 +106,10 @@ def wait_for_scan(timeout: float = 90.0) -> None:
 
 
 def _normalize(path: str) -> str:
-    return unicodedata.normalize("NFC", path).replace("\\", "/").casefold()
+    parsed = PurePosixPath(unicodedata.normalize("NFC", path).replace("\\", "/"))
+    # Navidrome builds the Subsonic path from the raw tags, not from the real file name.
+    folders = [sanitize(folder) for folder in parsed.parent.parts if folder != "/"]
+    return "/".join([*folders, sanitize(parsed.stem) + parsed.suffix]).casefold()
 
 
 def _same_path(candidate: str, target: str) -> bool:

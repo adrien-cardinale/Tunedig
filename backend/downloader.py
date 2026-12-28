@@ -19,6 +19,7 @@ from mutagen.id3 import APIC, ID3, TALB, TDRC, TIT2, TPE1, TPE2, TRCK
 from mutagen.mp4 import MP4, MP4Cover
 from mutagen.oggopus import OggOpus
 from mutagen.oggvorbis import OggVorbis
+from filenames import sanitize
 from settings import MUSIC_DIR
 
 # "best" = extract without re-encoding (Opus/M4A depending on the source).
@@ -39,11 +40,6 @@ logger = logging.getLogger(__name__)
 
 jobs: dict[str, dict] = {}
 _jobs_lock = threading.Lock()
-
-
-def sanitize(name: str) -> str:
-    name = re.sub(r'[\\/:*?"<>|]', "_", name)
-    return name.strip().rstrip(".") or "Inconnu"
 
 
 def best_thumbnail(thumbnails: list[dict] | None) -> str | None:
